@@ -1,0 +1,17 @@
+# Weekly grouped updates for Actions only.
+# This repo ships stdlib-only Python (no requirements.txt/pyproject),
+# so there is no pip ecosystem to track yet. Add pip when deps land;
+# the motto-appraisal-pipeline version groups pip the same way.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 10
+    labels:
+      - "dependencies"
+    groups:
+      production-dependencies:
+        patterns:
+          - "*"

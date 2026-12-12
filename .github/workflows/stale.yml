@@ -1,0 +1,33 @@
+name: Mark stale issues and PRs
+
+# Free-tier Actions: runs on the $12/mo included compute allowance
+# (2,000 Linux minutes on GitHub Free private repos). This job is
+# well under a minute per run.
+on:
+  schedule:
+    - cron: "23 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+  pull-requests: write
+
+jobs:
+  stale:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/stale@v10
+        with:
+          days-before-stale: 30
+          days-before-close: 14
+          stale-issue-label: "stale"
+          stale-pr-label: "stale"
+          stale-issue-message: "This issue has been inactive for 30 days. It will be closed in 14 days unless there is activity. If this still matters, comment or apply status:inprogress (notation-owned issues stay open by design — staleness is a nudge, not a decision)."
+          stale-pr-message: "This pull request has been inactive for 30 days. It will be closed in 14 days unless there is activity. Ping a reviewer or link the Notion Problem/tangent it serves if it is still wanted."
+          exempt-issue-labels: "status:inprogress,P0,pinned"
+          exempt-pr-labels: "pinned"
+          days-before-issue-stale: 30
+          days-before-issue-close: 14
+          days-before-pr-stale: 30
+          days-before-pr-close: 14
