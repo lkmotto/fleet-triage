@@ -1,0 +1,37 @@
+name: Dedupe duplicate issues
+
+# Auto-filed signals (fleet-triage funnel) can recur before the prior
+# issue is handled. This job keeps the newest issue per exact title
+# and closes older duplicates as "not planned" with a pointer comment.
+on:
+  schedule:
+    - cron: "47 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Preview only (close nothing)"
+        type: boolean
+        default: true
+
+permissions:
+  issues: write
+
+jobs:
+  dedupe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Dedupe open issues by exact title
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.dry_run }}" = "true" ]; then
+            echo "Manual dry-run preview:"
+            python dedupe_issues.py --dry-run
+          else
+            python dedupe_issues.py
+          fi
