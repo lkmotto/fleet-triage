@@ -2496,6 +2496,23 @@ if __name__ == "__main__":
                 skipped += 1
                 print(f"  SKIP (duplicate, open issue exists): {title[:100]}")
                 continue
+            # Evidence-age gate (Jobs Lab spec 2026-12-27): recurring_error
+            # evidence older than 14 days may not file until reproduced.
+            # This stops 168-day-old portal errors refiling as live blockers.
+            try:
+                _last_seen, _ = _memory_recurring_timestamps(issue["domain"])
+                if _last_seen:
+                    _ls = str(_last_seen).replace("Z", "+00:00")
+                    _dt = datetime.fromisoformat(_ls)
+                    if _dt.tzinfo is not None:
+                        _dt = _dt.replace(tzinfo=None)
+                    _age = (datetime.now() - _dt).days
+                    if _age > 14:
+                        skipped += 1
+                        print(f"  SKIP (stale evidence {_age}d > 14d, reproduce first): {title[:100]}")
+                        continue
+            except Exception:
+                pass
             label = _issue_label(issue)
             rec = issue["recommendation"].lower()
             try:
