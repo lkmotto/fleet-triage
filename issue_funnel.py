@@ -2472,10 +2472,47 @@ if __name__ == "__main__":
         all_issues_data = run_funnel()
         sys.stdout = old_stdout
 
+        # Dedupe guard: skip filing when an open issue with the exact
+        # title already exists. Without this the funnel refiles the
+        # same signal every run (62 duplicates by 2026-12-21). Keep
+        # weekly cleanup in dedupe_issues.py as the backstop.
+        _existing_titles = set()
+        try:
+            _lst = subprocess.run(
+                ['gh', 'issue', 'list', '--repo', args.repo, '--state', 'open',
+                 '--limit', '500', '--json', 'title'],
+                capture_output=True, text=True, timeout=30)
+            if _lst.returncode == 0:
+                _existing_titles = {i['title'] for i in json.loads(_lst.stdout)}
+        except Exception:
+            _existing_titles = set()
+
         filed = 0
+        skipped = 0
         for issue in all_issues_data:
             body = _build_issue_body(issue)
             title = issue.get("title", issue["domain"])[:200]
+            if title in _existing_titles:
+                skipped += 1
+                print(f"  SKIP (duplicate, open issue exists): {title[:100]}")
+                continue
+            # Evidence-age gate (Jobs Lab spec 2026-12-27): recurring_error
+            # evidence older than 14 days may not file until reproduced.
+            # This stops 168-day-old portal errors refiling as live blockers.
+            try:
+                _last_seen, _ = _memory_recurring_timestamps(issue["domain"])
+                if _last_seen:
+                    _ls = str(_last_seen).replace("Z", "+00:00")
+                    _dt = datetime.fromisoformat(_ls)
+                    if _dt.tzinfo is not None:
+                        _dt = _dt.replace(tzinfo=None)
+                    _age = (datetime.now() - _dt).days
+                    if _age > 14:
+                        skipped += 1
+                        print(f"  SKIP (stale evidence {_age}d > 14d, reproduce first): {title[:100]}")
+                        continue
+            except Exception:
+                pass
             label = _issue_label(issue)
             rec = issue["recommendation"].lower()
             try:
@@ -2492,7 +2529,7 @@ if __name__ == "__main__":
             except Exception as e:
                 print(f"  ERROR: {title[:80]} — {e}")
 
-        print(f"\nFiled {filed} issues to {args.repo}")
+        print(f"\nFiled {filed} issues ({skipped} skipped as duplicates) to {args.repo}")
     else:
         run_funnel()
 
